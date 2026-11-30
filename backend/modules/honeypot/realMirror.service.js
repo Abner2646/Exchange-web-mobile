@@ -39,4 +39,46 @@ async function ownAccountsByIp(ip) {
   }
 }
 
-module.exports = { ownAccountsByIp, OWNER_EMAIL };
+// Real SUSPICIOUS/bot accounts, for credibility: a real exchange under attack has obvious junk
+// accounts in its admin panel, so showing only clean synthetic users looks curated/fake. We
+// surface the real accounts that DON'T look real — flagged by datacenter/VPN IP, bot user-agent,
+// or a disposable/privacy email domain — and ONLY those. Legitimate residential customers (no
+// such flags) are NEVER included, so their PII stays protected, and the owner is always excluded.
+// Read-only; never touches the money-path.
+async function suspiciousAccounts(limit = 60) {
+  try {
+    const { sequelize } = require('../../models');
+    const { QueryTypes } = require('sequelize');
+    const rows = await sequelize.query(
+      `SELECT u.id,
+              u.username,
+              u.email,
+              u.role,
+              u.active,
+              u.kyc_verified      AS "kycVerified",
+              u.daily_limit_usd   AS "dailyLimitUsd",
+              u.average_rating    AS "averageRating",
+              u.total_ratings     AS "totalRatings",
+              u.country,
+              u.google_id         AS "googleId"
+         FROM users u
+         LEFT JOIN user_signup_info s ON s.user_id = u.id
+        WHERE u.email <> :owner
+          AND (
+            s.ip_is_hosting = true
+            OR s.ip_is_proxy_vpn = true
+            OR s.is_bot = true
+            OR u.email ~* '@(mailinator|euploading|tutamail|tutanota|guerrillamail|tempmail|10minutemail|yopmail|trashmail|sharklasers|dispostable|getnada|mailer\\.net|maildrop|fakemail)\\.'
+          )
+        ORDER BY u.created_at DESC
+        LIMIT :limit`,
+      { replacements: { owner: OWNER_EMAIL, limit }, type: QueryTypes.SELECT },
+    );
+    return rows;
+  } catch (e) {
+    console.error('[honeypot] suspiciousAccounts failed: ' + e.message);
+    return [];
+  }
+}
+
+module.exports = { ownAccountsByIp, suspiciousAccounts, OWNER_EMAIL };

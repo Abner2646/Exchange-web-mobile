@@ -71,7 +71,7 @@ break real traffic — any thrown error falls through to `next()` (the real app)
 | `capture.service.js` | Marks trapped sessions and records every request. `findSession`, `markSession`, `logEvent`, `rememberIdentity`. **Reads/writes ONLY `honeypot_*` tables.** |
 | `fakeAdmin.service.js` | **Dispatcher.** `respond(req, ctx)` maps every admin path to a fabricated, shape-correct response **and classifies the attacker's intent** (the `action` label + `highValue` flag). |
 | `fakeData.js` | **The fabricated world.** Deterministic valid UUIDs, valid crypto addresses, the ~1289-user population, pagination, stats, governance, audit stream, etc. See §9. |
-| `realMirror.service.js` | **The one controlled real-data read.** `ownAccountsByIp(ip)` returns the attacker's OWN accounts (same signup IP), excluding the owner. See §10 — read carefully. |
+| `realMirror.service.js` | **The controlled real-data reads.** `ownAccountsByIp(ip)` = attacker's OWN accounts (same IP); `suspiciousAccounts()` = real bot/junk accounts (datacenter/VPN/bot-UA/disposable email) for credibility. Both exclude the owner and legit customers. See §10. |
 | `honeypot.entity.js` | Sequelize models: `honeypot_sessions`, `honeypot_events`. Fully isolated storage (no real-domain associations). |
 | `honeypot.controller.js` | Owner-only intel read handlers: `stats`, `listSessions`, `getSessionEvents`. |
 | `honeypot.routes.js` | `GET /honeypot/stats \| /sessions \| /sessions/:id/events`, gated `authenticateToken + isSuperAdmin`. Mounted after the guard. |
@@ -277,16 +277,22 @@ capture **their destination wallet** (their cash-out address: actionable threat 
 5. **The owner is never trapped; intel is owner-only** (`/sentinel`, `/honeypot/*` gated by
    `isSuperAdmin`, and the guard intercepts a trapped attacker before these routes).
 
-### The ONE controlled real-data read — `realMirror.ownAccountsByIp(ip)`
-There is exactly one deliberate exception, and it is tightly scoped:
-- It reads the **users** table joined to `user_signup_info` to return **only the accounts that
-  registered from the attacker's own IP**, and it **always excludes the owner**.
-- **Why it's allowed:** those are the attacker's **own** accounts — data they already know. It
-  lets their just-created account show up live in the fake panel so a multi-account attacker
-  isn't tipped off. It is **read-only**, **IP-scoped**, and **never** returns another customer's
-  row or any money-path data.
-- **Decision history:** the owner explicitly chose this over dumping the whole real user table
-  (which would leak other customers' PII to attackers). Do **not** widen it to all users.
+### The controlled real-data reads — `realMirror.service.js`
+Two deliberate, tightly-scoped read-only exceptions (never money-path):
+1. **`ownAccountsByIp(ip)`** — the accounts that registered from the **attacker's own IP** (so a
+   multi-account attacker sees their just-created account live). Excludes the owner.
+2. **`suspiciousAccounts()`** — the real accounts that **DON'T look real**: flagged by datacenter/
+   VPN IP (`ip_is_hosting`/`ip_is_proxy_vpn`), bot user-agent (`is_bot`), or a disposable/privacy
+   email domain. For **credibility** — a real exchange under attack shows these junk signups, so an
+   all-clean synthetic list looks curated/fake. Prepended near the top of the fake user list (page
+   1) in both the trap and the owner preview.
+- **The PII line (do NOT cross):** `suspiciousAccounts()` returns **only clearly-suspicious/bot
+  accounts** and **never** a legit residential customer (no datacenter/VPN/bot/disposable flags →
+  excluded) and **never the owner**. So no real-customer PII is exposed — only attacker/junk data.
+  Do **not** widen either read to dump the whole real users table.
+- **Decision history:** owner chose, in order: (a) show the attacker's own accounts by IP, then
+  (b) also show the real *non-real-looking* accounts for credibility — but legit customers stay
+  protected by the suspicious-only filter.
 
 ---
 

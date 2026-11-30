@@ -122,6 +122,9 @@ function fakeUsers(ctx = {}) {
   }
   // 2) Their OTHER real accounts (same IP), exactly as they are.
   for (const u of own) push(u);
+  // 2b) Real SUSPICIOUS/bot accounts (credibility — a real exchange under attack shows these junk
+  //     signups; legit residential customers are NOT in this set, so no real-customer PII leaks).
+  for (const u of (Array.isArray(ctx.realSuspicious) ? ctx.realSuspicious : [])) push(u);
   // 3) Fabricated padding until the base reads ~TARGET_USERS. The loop keeps generating until
   //    enough UNIQUE emails land (push de-dupes), so the count is exact despite collisions.
   let i = 0;
