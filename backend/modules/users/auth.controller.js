@@ -8,32 +8,44 @@ const jwt = require('jsonwebtoken');
 
 class AuthController {
   googleCallback(req, res) {
-    const token = jwt.sign(
-      { 
-        id: req.user.id,
-        email: req.user.email,
-        username: req.user.username,
-        role: req.user.role || 'normal',
-        emailVerified: true, // ⭐ AGREGADO - Google verifica emails automáticamente
-        googleId: req.user.googleId, // ⭐ AGREGADO - ID de Google del usuario
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
-    
-    // Capture signup intelligence for brand-new Google accounts (best-effort, non-blocking).
-    // First-touch attribution travels in the OAuth `state` (base64 JSON) set at /auth/google.
-    if (req.user.isNewUser) {
-      let firstTouch;
-      try { if (req.query.state) firstTouch = JSON.parse(Buffer.from(String(req.query.state), 'base64').toString('utf8')); } catch (e) { /* ignore malformed state */ }
-      require('./signupIntel.service').captureSignup({ userId: req.user.id, method: 'google', req, firstTouch });
+    // Defense in depth: never 500 out of the OAuth callback. Any missing user / signing failure
+    // redirects to login cleanly. The happy path (claims, signup-intel, auth-success redirect)
+    // is exactly as before.
+    try {
+      if (!req.user || !process.env.JWT_SECRET) {
+        return res.redirect(`${process.env.FRONTEND_URL || ''}/login?error=oauth`);
+      }
+
+      const token = jwt.sign(
+        {
+          id: req.user.id,
+          email: req.user.email,
+          username: req.user.username,
+          role: req.user.role || 'normal',
+          emailVerified: true, // ⭐ AGREGADO - Google verifica emails automáticamente
+          googleId: req.user.googleId, // ⭐ AGREGADO - ID de Google del usuario
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '7d' }
+      );
+
+      // Capture signup intelligence for brand-new Google accounts (best-effort, non-blocking).
+      // First-touch attribution travels in the OAuth `state` (base64 JSON) set at /auth/google.
+      if (req.user.isNewUser) {
+        let firstTouch;
+        try { if (req.query.state) firstTouch = JSON.parse(Buffer.from(String(req.query.state), 'base64').toString('utf8')); } catch (e) { /* ignore malformed state */ }
+        require('./signupIntel.service').captureSignup({ userId: req.user.id, method: 'google', req, firstTouch });
+      }
+
+      const redirectUrl = req.user.isNewUser
+        ? `${process.env.FRONTEND_URL}/auth-success?token=${token}&new=true`
+        : `${process.env.FRONTEND_URL}/auth-success?token=${token}`;
+
+      res.redirect(redirectUrl);
+    } catch (e) {
+      console.error('[auth] googleCallback error (redirecting to login): ' + e.message);
+      res.redirect(`${process.env.FRONTEND_URL || ''}/login?error=oauth`);
     }
-
-    const redirectUrl = req.user.isNewUser
-      ? `${process.env.FRONTEND_URL}/auth-success?token=${token}&new=true`
-      : `${process.env.FRONTEND_URL}/auth-success?token=${token}`;
-
-    res.redirect(redirectUrl);
   }
 
   async logout(req, res) {
