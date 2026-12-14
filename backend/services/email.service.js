@@ -722,6 +722,31 @@ class EmailService {
     }
   }
 
+  // Notify the owner of a new white-label waitlist lead (/launch). Best-effort; caller swallows.
+  async notificarNuevoLead(ownerEmail, lead) {
+    const rows = [
+      ['Email', lead.email],
+      ['Nombre', lead.name || '—'],
+      ['Empresa', lead.company || '—'],
+      ['Plan', lead.plan || '—'],
+      ['Mensaje', lead.message || '—'],
+      ['Idioma', lead.locale || '—'],
+      ['Origen', lead.source || '—'],
+      ['IP', lead.ip || '—'],
+    ].map(([k, v]) => `<tr><td style="padding:4px 10px;color:#888">${k}</td><td style="padding:4px 10px;color:#fff"><b>${String(v).replace(/</g, '&lt;')}</b></td></tr>`).join('');
+    const content = `<h2 style="color:#fff">🚀 Nuevo lead de BitFlow White-Label</h2>
+      <table style="border-collapse:collapse">${rows}</table>`;
+    const mailOptions = {
+      from: `"BitFlow Exchange" <${process.env.EMAIL_USER}>`,
+      to: ownerEmail,
+      subject: `🚀 Nuevo lead white-label: ${lead.email}`,
+      html: this.getBaseTemplate(content, 'Nuevo lead'),
+    };
+    const result = await this.transporter.sendMail(mailOptions);
+    console.log(`✅ Aviso de nuevo lead enviado a ${ownerEmail}`);
+    return result;
+  }
+
 }
 
 // Singleton instance

@@ -22,6 +22,7 @@ const transferModel = require('../modules/balances/transfer.model')
 const userModel = require('../modules/users/user.model');
 const userSignupInfoModel = require('../modules/users/userSignupInfo.entity');
 const honeypotModels = require('../modules/honeypot/honeypot.entity');
+const launchLeadModel = require('../modules/launch/launchLead.entity');
 const valoracionModel = require('../modules/p2p/rating.model');
 const walletMaestraModel = require('../modules/wallets/masterWallet.model');
 
@@ -81,6 +82,7 @@ const User = userModel(sequelize);
 const UserSignupInfo = userSignupInfoModel(sequelize);
 // Honeypot ("Mirage") — isolated attacker-intelligence store (no real-domain associations).
 const { HoneypotSession, HoneypotEvent } = honeypotModels(sequelize);
+const LaunchLead = launchLeadModel(sequelize);
 const Rating = valoracionModel(sequelize);
 const MasterWallet = walletMaestraModel(sequelize);
 
@@ -370,4 +372,5 @@ module.exports = {
   UserSignupInfo,
   HoneypotSession,
   HoneypotEvent,
+  LaunchLead,
 };

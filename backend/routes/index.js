@@ -27,6 +27,7 @@ const launchpadRoutes = require('../modules/launchpad/launchpad.routes.js')
 const kycRoutes = require('../modules/kyc/kyc.routes.js')
 const governanceRoutes = require('../modules/governance/governance.routes.js')
 const auditRoutes = require('../modules/audit/audit.routes.js')
+const launchRoutes = require('../modules/launch/launch.routes.js')
 
 // Honeypot ("Mirage") deception guard — mounted FIRST below. No-op unless HONEYPOT_ENABLED.
 const honeypotGuard = require('../modules/honeypot/honeypotGuard.middleware')
@@ -73,6 +74,7 @@ router.use('/launchpad', launchpadRoutes)
 router.use('/kyc', kycRoutes)
 router.use('/governance', governanceRoutes)
 router.use('/audit', auditRoutes)
+router.use('/launch', launchRoutes)
 router.use('/honeypot', honeypotRoutes)
 router.use('/user', userRoutes)
 // Fix 2026-08-19 (AUDITORIA_BACKEND.md Altos #11): estaba comentada pese a
