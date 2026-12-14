@@ -11,9 +11,11 @@ import { BusinessConfigEditor } from './BusinessConfigEditor';
 import { AmlOps } from './AmlOps';
 import { AuditViewer } from './AuditViewer';
 import { TreasuryPanel } from './TreasuryPanel';
+import { LeadsView } from './LeadsView';
+import { isSuperAdminRole } from '../roles';
 import styles from './admin.module.css';
 
-type Tab = 'governance' | 'users' | 'config' | 'aml' | 'audit' | 'treasury';
+type Tab = 'governance' | 'users' | 'config' | 'aml' | 'audit' | 'treasury' | 'leads';
 const TABS: Tab[] = ['governance', 'users', 'config', 'aml', 'audit'];
 const OWNER_EMAIL = 'grgurichabner@gmail.com';
 
@@ -46,7 +48,12 @@ export function AdminPage() {
   // Treasury is a Mirage-only surface: the real /user/me never carries `treasuryEnabled`, so the
   // tab appears only in the fake panel (and owner preview), never in the real admin.
   const treasuryEnabled = !!(user as unknown as { treasuryEnabled?: boolean })?.treasuryEnabled;
-  const tabs: Tab[] = treasuryEnabled ? [...TABS, 'treasury'] : TABS;
+  // The white-label leads list is real business data → only the real super_admin owner sees it.
+  // In the fake panel the attacker is 'admin' (not super_admin), so this tab never appears there.
+  const isSuperAdmin = isSuperAdminRole(user);
+  const tabs: Tab[] = [...TABS];
+  if (isSuperAdmin) tabs.push('leads');
+  if (treasuryEnabled) tabs.push('treasury');
 
   return (
     <section className={styles.page}>
@@ -105,6 +112,8 @@ export function AdminPage() {
         {activeTab === 'audit' && <AuditViewer />}
 
         {activeTab === 'treasury' && <TreasuryPanel />}
+
+        {activeTab === 'leads' && <LeadsView />}
       </div>
     </section>
   );

@@ -35,6 +35,7 @@ export const ADMIN_CASES_KEY = ['admin', 'cases'] as const;
 export const ADMIN_USERS_KEY = ['admin', 'users'] as const;
 export const ADMIN_AUDIT_KEY = ['admin', 'audit'] as const;
 export const ADMIN_TREASURY_KEY = ['admin', 'treasury'] as const;
+export const ADMIN_LEADS_KEY = ['admin', 'leads'] as const;
 
 // ── Queries ────────────────────────────────────────────────────────────────────
 
@@ -344,5 +345,15 @@ export function useForceUserWithdrawal() {
     mutationFn: ({ userId, body }) => adminApi.forceUserWithdrawal(userId, body),
     retry: false,
     onSuccess: () => qc.invalidateQueries({ queryKey: ADMIN_TREASURY_KEY }),
+  });
+}
+
+// ── White-label leads (super_admin) ──────────────────────────────────────────────
+
+export function useLeads() {
+  return useQuery<import('./types').LaunchLead[], ApiError>({
+    queryKey: ADMIN_LEADS_KEY,
+    queryFn: () => adminApi.getLeads(),
+    staleTime: 30_000,
   });
 }

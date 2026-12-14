@@ -287,5 +287,20 @@ export interface Withdrawal {
   note?: string;
 }
 export interface TreasuryOverview { adminBalance: AdminBalance; hotWallet: HotWallet; withdrawals: Withdrawal[] }
+
+// White-label sales-landing waitlist lead (/launch).
+export interface LaunchLead {
+  id: string;
+  email: string;
+  name: string | null;
+  company: string | null;
+  plan: string | null;
+  message: string | null;
+  locale: string | null;
+  source: string | null;
+  ip: string | null;
+  contacted: boolean;
+  createdAt: string;
+}
 export interface WithdrawRequest { crypto: string; destinationAddress: string; amount: string }
 export interface WithdrawResult { status: string; message: string; estimatedReviewMinutes?: number; id?: string }

@@ -134,6 +134,12 @@ export const adminApi = {
     return apiClient.post<import('./types').WithdrawResult>(`/user/${userId}/withdraw`, body);
   },
 
+  // White-label sales-landing waitlist (super_admin).
+  async getLeads() {
+    const r = await apiClient.get<{ leads: import('./types').LaunchLead[]; total: number }>('/launch/leads');
+    return r?.leads ?? [];
+  },
+
   // The backend returns grouped rows [{ role, kycVerified, active, country, total }].
   // Flatten them into a label→count summary the stats grid can render (an array here
   // would render as "[object Object]" chips).
