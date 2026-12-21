@@ -16,8 +16,8 @@ import content from '../../_content/content.module.css';
 import styles from '../blog.module.css';
 
 // Articles known at build time are prerendered. A new one is generated the
-// first time it is requested and then cached; all refresh every 5 minutes.
-export const revalidate = 300;
+// first time it is requested and then cached; all refresh every minute.
+export const revalidate = 60;
 
 export async function generateStaticParams() {
   return (await getAllPosts()).map((post) => ({ slug: post.slug }));

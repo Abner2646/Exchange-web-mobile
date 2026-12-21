@@ -3,8 +3,8 @@ import { getAllPosts, postPath } from '@/shared/blog/posts';
 
 const BASE = 'https://bitflow.community';
 
-// Refreshed every 5 minutes so new articles from the feed are listed.
-export const revalidate = 300;
+// Refreshed every minute so new articles from the feed are listed.
+export const revalidate = 60;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Only public, indexable routes. The authenticated app (wallet/swap/trading/

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: '/blog' },
 };
 
-// Rebuilt in the background every 5 minutes from the public feed.
-export const revalidate = 300;
+// Rebuilt in the background every minute from the public feed.
+export const revalidate = 60;
 
 export default async function BlogIndexPage() {
   const posts = await getAllPosts();

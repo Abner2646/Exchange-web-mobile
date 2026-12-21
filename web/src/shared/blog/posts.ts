@@ -9,7 +9,7 @@ export const FEED_URL =
   process.env.BLOG_FEED_URL ??
   'https://raw.githubusercontent.com/Abner2646/blog-feed/main/bitflow/feed.json';
 /** Seconds between feed refreshes. */
-export const BLOG_REVALIDATE = 300;
+export const BLOG_REVALIDATE = 60;
 
 export interface BlogSource {
   title: string;
