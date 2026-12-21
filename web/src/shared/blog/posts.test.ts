@@ -1,25 +1,34 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { blogPostingJsonLd, formatDate, getAllPosts, getPost, parsePost, postPath } from './posts';
+import { blogPostingJsonLd, formatDate, postPath, postsFromFeed, toPost } from './posts';
 
-const ROOT = path.join(__dirname, '__fixtures__');
+const author = { type: 'Organization', name: 'BitFlow' };
+const feed = {
+  site: 'bitflow',
+  version: 1,
+  posts: [
+    { lang: 'en', slug: 'older-post', title: 'Older post', description: 'Fixture.', date: '2026-01-10', updated: '2026-02-01', author, sources: [{ title: 'Example', url: 'https://example.com/' }], translationKey: 'older', body: 'Intro.\n\n## Section\n\nText.\n' },
+    { lang: 'en', slug: 'newer-post', title: 'Newer post', description: 'No updated date.', date: '2026-03-05', author, translationKey: 'newer', body: 'Body.\n' },
+    { lang: 'en', slug: 'broken', title: 'No body or author', date: '2026-01-01', translationKey: 'x' },
+    { lang: 'es', slug: 'otro', title: 'Otro idioma', date: '2026-01-01', author, translationKey: 'y', body: 'Texto.' },
+  ],
+};
 
-describe('blog posts', () => {
-  it('lists posts newest first', () => {
-    expect(getAllPosts(ROOT).map((p) => p.slug)).toEqual(['newer-post', 'older-post']);
+describe('blog posts from the feed', () => {
+  const posts = postsFromFeed(feed);
+
+  it('keeps valid English posts, newest first', () => {
+    expect(posts.map((p) => p.slug)).toEqual(['newer-post', 'older-post']);
   });
 
-  it('returns an empty list when the content folder does not exist', () => {
-    expect(getAllPosts(path.join(ROOT, 'missing'))).toEqual([]);
+  it('falls back to date when updated is missing', () => {
+    expect(posts[0].updated).toBe('2026-03-05');
+    expect(posts[1]).toMatchObject({ date: '2026-01-10', updated: '2026-02-01' });
   });
 
-  it('normalizes dates and falls back to date when updated is missing', () => {
-    expect(getPost('older-post', ROOT)).toMatchObject({ date: '2026-01-10', updated: '2026-02-01' });
-    expect(getPost('newer-post', ROOT)?.updated).toBe('2026-03-05');
-  });
-
-  it('rejects a post without required frontmatter', () => {
-    expect(() => parsePost('---\ntitle: x\n---\nbody', 'x.mdx')).toThrow(/author/);
+  it('treats a missing or malformed feed as an empty blog', () => {
+    expect(postsFromFeed(null)).toEqual([]);
+    expect(postsFromFeed({ posts: 'nope' })).toEqual([]);
+    expect(toPost({ lang: 'en' })).toBeNull();
   });
 
   it('formats dates without shifting the day', () => {
@@ -27,8 +36,7 @@ describe('blog posts', () => {
   });
 
   it('builds BlogPosting structured data with author, both dates and canonical URL', () => {
-    const post = getPost('older-post', ROOT)!;
-    const ld = blogPostingJsonLd(post);
+    const ld = blogPostingJsonLd(posts[1]);
     expect(ld['@type']).toBe('BlogPosting');
     expect(ld.author).toMatchObject({ '@type': 'Organization', name: 'BitFlow' });
     expect(ld.datePublished).toBe('2026-01-10');

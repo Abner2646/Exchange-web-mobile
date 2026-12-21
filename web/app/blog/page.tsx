@@ -10,9 +10,11 @@ export const metadata: Metadata = {
   alternates: { canonical: '/blog' },
 };
 
-// Statically generated from web/content/blog/en at build time.
-export default function BlogIndexPage() {
-  const posts = getAllPosts();
+// Rebuilt in the background every 5 minutes from the public feed.
+export const revalidate = 300;
+
+export default async function BlogIndexPage() {
+  const posts = await getAllPosts();
 
   return (
     <ContentPage title="Blog" lead="Engineering notes from the team building BitFlow.">

@@ -15,17 +15,18 @@ import {
 import content from '../../_content/content.module.css';
 import styles from '../blog.module.css';
 
-// Every article is prerendered at build time; unknown slugs are a 404.
-export const dynamicParams = false;
+// Articles known at build time are prerendered. A new one is generated the
+// first time it is requested and then cached; all refresh every 5 minutes.
+export const revalidate = 300;
 
-export function generateStaticParams() {
-  return getAllPosts().map((post) => ({ slug: post.slug }));
+export async function generateStaticParams() {
+  return (await getAllPosts()).map((post) => ({ slug: post.slug }));
 }
 
 type Props = { params: { slug: string } };
 
-export function generateMetadata({ params }: Props): Metadata {
-  const post = getPost(params.slug);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const post = await getPost(params.slug);
   if (!post) return {};
   const path = postPath(post.slug);
   return {
@@ -67,8 +68,8 @@ const components = {
   ),
 };
 
-export default function BlogPostPage({ params }: Props) {
-  const post = getPost(params.slug);
+export default async function BlogPostPage({ params }: Props) {
+  const post = await getPost(params.slug);
   if (!post) notFound();
 
   return (

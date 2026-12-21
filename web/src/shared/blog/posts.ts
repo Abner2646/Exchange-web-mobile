@@ -1,13 +1,15 @@
-// Blog posts are MDX files under web/content/blog/<lang>/, one per article.
-// They arrive through pull requests opened by the external blog-engine repo,
-// which validates the frontmatter before proposing them. Read at build time
-// only: the blog pages are statically generated.
-import fs from 'node:fs';
-import path from 'node:path';
-import matter from 'gray-matter';
+// Blog posts do not live in this repo. The external blog-engine publishes every
+// article that passes its review to a public feed, and this site reads it from
+// there. Next.js caches the response and refreshes it every BLOG_REVALIDATE
+// seconds, so a new article shows up on its own, with no pull request or deploy.
 
 export const BLOG_LANG = 'en';
 export const SITE_URL = 'https://bitflow.community';
+export const FEED_URL =
+  process.env.BLOG_FEED_URL ??
+  'https://raw.githubusercontent.com/Abner2646/blog-feed/main/bitflow/feed.json';
+/** Seconds between feed refreshes. */
+export const BLOG_REVALIDATE = 300;
 
 export interface BlogSource {
   title: string;
@@ -35,65 +37,56 @@ export interface BlogPost {
   body: string;
 }
 
-const CONTENT_ROOT = path.join(process.cwd(), 'content', 'blog');
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function isoDate(value: unknown, file: string, field: string): string {
-  const iso = value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-    throw new Error(`${file}: "${field}" must be a YYYY-MM-DD date`);
-  }
-  return iso;
-}
-
-function required(data: Record<string, unknown>, field: string, file: string): string {
-  const value = data[field];
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new Error(`${file}: missing "${field}" in frontmatter`);
-  }
-  return value;
-}
-
-export function parsePost(raw: string, file: string): BlogPost {
-  const { data, content } = matter(raw);
-  const author = data.author as BlogAuthor | undefined;
-  if (!author?.name || !author?.type) {
-    throw new Error(`${file}: missing "author" (type and name) in frontmatter`);
-  }
-  const date = isoDate(data.date, file, 'date');
+/** Turns one feed entry into a post. Returns null when something essential is missing. */
+export function toPost(raw: unknown): BlogPost | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || r.lang !== BLOG_LANG) return null;
+  const text = (key: string) => (typeof r[key] === 'string' ? (r[key] as string) : '');
+  const author = r.author as BlogAuthor | undefined;
+  const date = text('date').slice(0, 10);
+  if (!text('slug') || !text('title') || !text('body') || !text('translationKey')) return null;
+  if (!ISO_DATE.test(date) || !author?.name || !author?.type) return null;
+  const updated = text('updated').slice(0, 10);
   return {
-    slug: required(data, 'slug', file),
-    title: required(data, 'title', file),
-    description: required(data, 'description', file),
+    slug: text('slug'),
+    title: text('title'),
+    description: text('description'),
     date,
-    updated: data.updated ? isoDate(data.updated, file, 'updated') : date,
+    updated: ISO_DATE.test(updated) ? updated : date,
     author,
-    sources: Array.isArray(data.sources) ? (data.sources as BlogSource[]) : [],
-    translationKey: required(data, 'translationKey', file),
-    image: typeof data.image === 'string' ? data.image : undefined,
-    body: content,
+    sources: Array.isArray(r.sources) ? (r.sources as BlogSource[]) : [],
+    translationKey: text('translationKey'),
+    image: text('image') || undefined,
+    body: text('body'),
   };
 }
 
-/** All posts, newest first. `root` is only overridden by tests. */
-export function getAllPosts(root: string = CONTENT_ROOT): BlogPost[] {
-  const dir = path.join(root, BLOG_LANG);
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir)
-    .filter((f) => f.endsWith('.mdx'))
-    .map((f) => {
-      const label = `content/blog/${BLOG_LANG}/${f}`;
-      const post = parsePost(fs.readFileSync(path.join(dir, f), 'utf8'), label);
-      if (post.slug !== f.replace(/\.mdx$/, '')) {
-        throw new Error(`${label}: slug "${post.slug}" does not match the file name`);
-      }
-      return post;
-    })
+/** Every valid post in a feed, newest first. */
+export function postsFromFeed(feed: unknown): BlogPost[] {
+  const list = (feed as { posts?: unknown[] } | null)?.posts;
+  if (!Array.isArray(list)) return [];
+  return list
+    .map(toPost)
+    .filter((p): p is BlogPost => p !== null)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.slug.localeCompare(b.slug)));
 }
 
-export function getPost(slug: string, root: string = CONTENT_ROOT): BlogPost | undefined {
-  return getAllPosts(root).find((p) => p.slug === slug);
+// If the feed is unreachable the blog behaves as if it had no articles; pages
+// already generated keep being served from the Next.js cache.
+export async function getAllPosts(): Promise<BlogPost[]> {
+  try {
+    const res = await fetch(FEED_URL, { next: { revalidate: BLOG_REVALIDATE } });
+    if (!res.ok) return [];
+    return postsFromFeed(await res.json());
+  } catch {
+    return [];
+  }
+}
+
+export async function getPost(slug: string): Promise<BlogPost | undefined> {
+  return (await getAllPosts()).find((p) => p.slug === slug);
 }
 
 export function postPath(slug: string): string {
