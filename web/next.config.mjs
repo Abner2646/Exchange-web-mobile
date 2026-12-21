@@ -3,6 +3,11 @@ const nextConfig = {
   output: 'standalone', // lean Node bundle for self-hosting behind nginx on the EC2 box
   reactStrictMode: true,
 
+  // The sales landing moved from /launch to /your-exchange; keep old links alive.
+  async redirects() {
+    return [{ source: '/launch', destination: '/your-exchange', permanent: true }];
+  },
+
   // Dev-only same-origin proxy: in production nginx maps /api and /health to the
   // backend (:3001), so the browser talks to one origin. Locally there is no
   // nginx, so `next dev` proxies the same paths to the backend, letting the app

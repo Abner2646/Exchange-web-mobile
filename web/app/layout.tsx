@@ -8,6 +8,7 @@ import Providers from '@/app/providers';
 import { themeInitScript } from '@/shared/theme';
 import { Navbar } from './_components/Navbar';
 import { Footer } from './_components/Footer';
+import { SiteChrome } from './_components/SiteChrome';
 
 // UI type. Exposed as `--font-sans`; consumed by reset.css on <body>.
 const manrope = Manrope({
@@ -46,9 +47,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Apply the stored theme before paint (default dark) — no flash. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <Providers>
-          <Navbar />
-          {children}
-          <Footer />
+          <SiteChrome nav={<Navbar />} footer={<Footer />}>
+            {children}
+          </SiteChrome>
         </Providers>
       </body>
     </html>
